@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CivicFix - Public Problems</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="icon.png">
+    <meta name="theme-color" content="#6366f1">
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#ec4899',
+                        dark: '#0f172a',
+                        card: 'rgba(255, 255, 255, 0.9)',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: all 0.3s ease;
+        }
+
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px 0 rgba(31, 38, 135, 0.25);
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Components ---
+
+        const LucideIcon = ({ name, size = 24, className = "" }) => {
+            // Simple bridge for Lucide icons since we don't have the React component library fully bundled
+            // In a real app we'd use lucide-react. Here we rely on the global lucide object or basic SVG placeholders
+            // For simplicity in this CDN setup, we'll assume lucide.createIcons() runs after render,
+            // but effectively handling icons in pure React via CDN without a bundler is tricky.
+            // We will use text logic or simple SVGs for stability.
+            return <i data-lucide={name} className={className}></i>;
+        };
+
+        // Navbar replaced inside App logic above, or needs to remain here but use props.
+        // Wait, I replaced App and in my previous replacement I defined Navbar inside App or before App?
+        // I put Navbar definition inside the ReplacementContent of the previous tool call.
+        // However, the previous tool call target content started at "const App = ...". 
+        // This means I haven't actually replaced the OLD Navbar definition which was lines 91-110.
+        // I should probably remove the old Navbar definition now to avoid duplicates if I redefined it, or simpler:
+        // Update the Navbar definition in place.
+
+        const Navbar = ({ setView }) => (
+            <nav className="fixed top-0 w-full z-50 glass border-b border-white/20">
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="flex items-center justify-between h-16">
+                        <div className="flex items-center cursor-pointer" onClick={() => setView('home')}>
+                            <span className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-secondary">
+                                CivicFix
+                            </span>
+                        </div>
+                        <div className="hidden md:block">
+                            <div className="ml-10 flex items-baseline space-x-4">
+                                <button onClick={() => setView('home')} className="hover:bg-indigo-500/10 px-3 py-2 rounded-md text-sm font-medium text-gray-800">Home</button>
+                                <button onClick={() => setView('all')} className="hover:bg-indigo-500/10 px-3 py-2 rounded-md text-sm font-medium text-gray-800">All Problems</button>
+                                <button onClick={() => setView('trending')} className="hover:bg-indigo-500/10 px-3 py-2 rounded-md text-sm font-medium text-gray-800">Trending</button>
+                                <button onClick={() => setView('all')} className="bg-primary text-white px-4 py-2 rounded-full text-sm font-medium shadow-lg hover:bg-indigo-700 transition">Submit Issue</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        );
+
+        const GenreBadge = ({ genre, active, onClick }) => {
+            const colors = {
+                'Infrastructure': 'bg-blue-100 text-blue-800 border-blue-200',
+                'Environment': 'bg-green-100 text-green-800 border-green-200',
+                'Traffic': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+                'Safety': 'bg-red-100 text-red-800 border-red-200',
+                'Utilities': 'bg-purple-100 text-purple-800 border-purple-200',
+                'All': 'bg-gray-100 text-gray-800 border-gray-200'
+            };
+
+            const baseClass = "px-4 py-2 rounded-full text-sm font-semibold cursor-pointer transition-all duration-200 border";
+            const activeClass = active ? "ring-2 ring-offset-2 ring-primary scale-105" : "hover:scale-105 opacity-80 hover:opacity-100";
+
+            return (
+                <span
+                    onClick={() => onClick(genre)}
+                    className={`${baseClass} ${colors[genre] || colors['All']} ${activeClass}`}
+                >
+                    {genre}
+                </span>
+            );
+        };
+
+        const ProblemCard = ({ problem }) => (
+            <div className="glass-card rounded-xl p-6 relative overflow-hidden group">
+                <div className="absolute top-0 right-0 p-4 opacity-50 text-6xl font-black text-gray-100 -z-10 group-hover:scale-110 transition">
+                    #
+                </div>
+                <div className="flex justify-between items-start mb-4">
+                    <div className="flex gap-2 flex-wrap">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 capitalize">
+                            {problem.genre}
+                        </span>
+                        {problem.reporters && problem.reporters > 1 && (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800">
+                                👥 {problem.reporters} people
+                            </span>
+                        )}
+                    </div>
+                    <span className="text-xs text-gray-500">{new Date(problem.date).toLocaleDateString()}</span>
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-primary transition-colors">{problem.title}</h3>
+                <p className="text-gray-600 mb-4 line-clamp-3">{problem.description}</p>
+
+                <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
+                    <button className="flex items-center text-sm text-gray-500 hover:text-red-500 transition">
+                        <span>❤️ {problem.votes || 0} Votes</span>
+                    </button>
+                    <button className="text-primary text-sm font-medium hover:underline">Read more →</button>
+                </div>
+            </div>
+        );
+
+        const BenefitsSection = () => (
+            <div className="max-w-6xl mx-auto px-4 py-12">
+                <h2 className="text-3xl font-bold text-center text-gray-800 mb-10">Why CivicFix?</h2>
+                <div className="grid md:grid-cols-3 gap-8">
+                    {[
+                        { title: 'Community Power', icon: '🤝', desc: 'Join forces with neighbors to amplify your voice.' },
+                        { title: 'Fast Action', icon: '⚡', desc: 'Direct alerts to local authorities for quicker resolution.' },
+                        { title: 'Transparent', icon: '📊', desc: 'Track the status of every issue from report to fix.' }
+                    ].map((b, i) => (
+                        <div key={i} className="glass p-6 rounded-xl text-center hover:bg-white/50 transition">
+                            <div className="text-4xl mb-4">{b.icon}</div>
+                            <h3 className="text-xl font-bold mb-2 text-gray-800">{b.title}</h3>
+                            <p className="text-gray-600">{b.desc}</p>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
+
+        const FamousProblemsSection = () => (
+            <div className="max-w-6xl mx-auto px-4 py-12 mb-12">
+                <h2 className="text-3xl font-bold text-center text-gray-800 mb-10">Success Stories</h2>
+                <div className="grid md:grid-cols-2 gap-8">
+                    <div className="glass-card rounded-2xl overflow-hidden group">
+                        <img src="pothole.png" alt="Pothole Fixed" className="w-full h-64 object-cover transform group-hover:scale-105 transition duration-500" />
+                        <div className="p-6">
+                            <div className="flex items-center gap-2 mb-2">
+                                <span className="bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-bold">SOLVED</span>
+                                <span className="text-gray-500 text-sm">Main St. Repair</span>
+                            </div>
+                            <p className="text-gray-600">A dangerous pothole reported by 50+ citizens was repaired within 48 hours.</p>
+                        </div>
+                    </div>
+                    <div className="glass-card rounded-2xl overflow-hidden group">
+                        <img src="park.png" alt="Park Cleanup" className="w-full h-64 object-cover transform group-hover:scale-105 transition duration-500" />
+                        <div className="p-6">
+                            <div className="flex items-center gap-2 mb-2">
+                                <span className="bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-bold">REVITALIZED</span>
+                                <span className="text-gray-500 text-sm">Central Park Cleanup</span>
+                            </div>
+                            <p className="text-gray-600">Community cleanup drive restored the local park to its former glory.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        const App = () => {
+            const [problems, setProblems] = useState([]);
+            const [activeGenre, setActiveGenre] = useState('All');
+            const [view, setView] = useState('home'); // 'home', 'all', or 'trending'
+            const [formData, setFormData] = useState({ title: '', genre: 'Infrastructure', description: '' });
+
+            // Load from local storage
+            useEffect(() => {
+                const saved = localStorage.getItem('civicfix_problems');
+                if (saved) {
+                    setProblems(JSON.parse(saved));
+                } else {
+                    // Seed initial data with diverse users
+                    const seed = [
+                        { id: 1, title: 'Large Pothole on Main St', genre: 'Infrastructure', description: 'There is a massive pothole causing damage to cars near the library entrance. Multiple vehicles have been damaged.', date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), votes: 12, reporters: 3, author: 'Sarah M.' },
+                        { id: 2, title: 'Overflowing Trash Bins', genre: 'Environment', description: 'The public bins in Central Park have not been collected in 3 days. It\'s becoming a health hazard.', date: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(), votes: 8, reporters: 2, author: 'John D.' },
+                        { id: 3, title: 'Broken Streetlight', genre: 'Safety', description: 'Streetlight #402 is flickering constantly, making the intersection dangerous at night.', date: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(), votes: 15, reporters: 4, author: 'Maria G.' },
+                        { id: 4, title: 'Traffic Signal Malfunction', genre: 'Traffic', description: 'The traffic light at Oak and 5th has been stuck on red for the past hour causing major delays.', date: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(), votes: 22, reporters: 7, author: 'David L.' },
+                        { id: 5, title: 'Graffiti on School Wall', genre: 'Environment', description: 'Someone spray-painted inappropriate content on the elementary school wall facing the playground.', date: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(), votes: 6, reporters: 1, author: 'Emily R.' },
+                        { id: 6, title: 'Water Leak on Elm Street', genre: 'Utilities', description: 'There\'s a constant water leak from the main pipe. Water is flooding the sidewalk and street.', date: new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString(), votes: 18, reporters: 5, author: 'Robert K.' },
+                        { id: 7, title: 'Abandoned Vehicle', genre: 'Safety', description: 'A car has been abandoned on Maple Ave for over 2 weeks. It\'s blocking parking and looks suspicious.', date: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString(), votes: 4, reporters: 1, author: 'Lisa T.' },
+                        { id: 8, title: 'Playground Equipment Broken', genre: 'Safety', description: 'The swing set at Riverside Park has broken chains. This is dangerous for children.', date: new Date(Date.now() - 8 * 60 * 60 * 1000).toISOString(), votes: 11, reporters: 3, author: 'James W.' },
+                        { id: 9, title: 'Illegal Dumping Site', genre: 'Environment', description: 'Someone is using the empty lot on 3rd Street as a dumping ground. Furniture, tires, and trash everywhere.', date: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(), votes: 9, reporters: 2, author: 'Patricia H.' },
+                        { id: 10, title: 'Crosswalk Faded', genre: 'Safety', description: 'The crosswalk markings near the high school are completely faded and invisible. Very dangerous for students.', date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(), votes: 14, reporters: 6, author: 'Michael B.' },
+                    ];
+                    setProblems(seed);
+                }
+
+                // Initialize Lucide icons
+                if (window.lucide) {
+                    window.lucide.createIcons();
+                }
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('civicfix_problems', JSON.stringify(problems));
+            }, [problems]);
+
+            const genres = ['All', 'Infrastructure', 'Environment', 'Traffic', 'Safety', 'Utilities'];
+
+            // Similarity check function
+            const isSimilar = (str1, str2) => {
+                const normalize = (s) => s.toLowerCase().trim().replace(/[^a-z0-9\s]/g, '');
+                const a = normalize(str1);
+                const b = normalize(str2);
+
+                // Check if one contains the other or if they're very similar
+                if (a.includes(b) || b.includes(a)) return true;
+
+                // Simple word overlap check
+                const wordsA = a.split(/\s+/);
+                const wordsB = b.split(/\s+/);
+                const commonWords = wordsA.filter(w => wordsB.includes(w) && w.length > 3);
+
+                return commonWords.length >= Math.min(wordsA.length, wordsB.length) * 0.6;
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (!formData.title || !formData.description) return;
+
+                // Check for duplicates
+                const existingProblem = problems.find(p =>
+                    p.genre === formData.genre && isSimilar(p.title, formData.title)
+                );
+
+                if (existingProblem) {
+                    // Merge with existing problem
+                    setProblems(problems.map(p =>
+                        p.id === existingProblem.id
+                            ? { ...p, reporters: (p.reporters || 1) + 1, votes: (p.votes || 0) + 1 }
+                            : p
+                    ));
+                    setFormData({ title: '', genre: 'Infrastructure', description: '' });
+                    alert(`This problem already exists! We've added your report. Total reporters: ${(existingProblem.reporters || 1) + 1}`);
+                } else {
+                    // Create new problem
+                    const newProblem = {
+                        id: Date.now(),
+                        ...formData,
+                        date: new Date().toISOString(),
+                        votes: 0,
+                        reporters: 1
+                    };
+
+                    setProblems([newProblem, ...problems]);
+                    setFormData({ title: '', genre: 'Infrastructure', description: '' });
+                    alert("Problem submitted successfully!");
+                }
+            };
+
+            // Sorting Logic
+            const getSortedProblems = () => {
+                let sorted = [...problems];
+                if (view === 'trending') {
+                    // Sort by votes descending
+                    sorted.sort((a, b) => (b.votes || 0) - (a.votes || 0));
+                } else {
+                    // Sort by date descending (newest first)
+                    sorted.sort((a, b) => new Date(b.date) - new Date(a.date));
+                }
+                return sorted;
+            };
+
+            const filteredProblems = activeGenre === 'All'
+                ? getSortedProblems()
+                : getSortedProblems().filter(p => p.genre === activeGenre);
+
+            const handleVote = (id) => {
+                setProblems(problems.map(p =>
+                    p.id === id ? { ...p, votes: (p.votes || 0) + 1 } : p
+                ));
+            };
+
+            return (
+                <div className="pb-20">
+                    <Navbar setView={setView} />
+
+                    {/* Hero Section */}
+                    <div className="pt-32 pb-12 px-4 text-center max-w-4xl mx-auto">
+                        <h1 className="text-5xl font-extrabold text-gray-900 tracking-tight mb-4">
+                            Report & Solve <span className="text-primary">Public Problems</span>
+                        </h1>
+                        <p className="text-xl text-gray-600 mb-8 max-w-2xl mx-auto">
+                            Join your neighbors in identifying and prioritizing local issues. Together we make our city better.
+                        </p>
+                    </div>
+
+                    <BenefitsSection />
+                    <FamousProblemsSection />
+
+                    <div className="max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+                        {/* Left Column: Form */}
+                        <div className="lg:col-span-1">
+                            <div className="glass-card rounded-2xl p-6 sticky top-24">
+                                <h2 className="text-2xl font-bold mb-6 text-gray-800">Submit an Issue</h2>
+                                <form onSubmit={handleSubmit} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                                        <input
+                                            type="text"
+                                            placeholder="e.g. Broken bench in park"
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
+                                            value={formData.title}
+                                            onChange={e => setFormData({ ...formData, title: e.target.value })}
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Genre</label>
+                                        <select
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
+                                            value={formData.genre}
+                                            onChange={e => setFormData({ ...formData, genre: e.target.value })}
+                                        >
+                                            {genres.filter(g => g !== 'All').map(g => (
+                                                <option key={g} value={g}>{g}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                                        <textarea
+                                            rows="4"
+                                            placeholder="Describe the issue in detail..."
+                                            className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
+                                            value={formData.description}
+                                            onChange={e => setFormData({ ...formData, description: e.target.value })}
+                                        ></textarea>
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        className="w-full bg-primary hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transform hover:-translate-y-0.5 transition-all duration-200"
+                                    >
+                                        Submit Report
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        {/* Right Column: Feed */}
+                        <div className="lg:col-span-2 space-y-6">
+
+                            {/* Filter Bar */}
+                            <div className="glass rounded-xl p-4 overflow-x-auto whitespace-nowrap scrollbar-hide">
+                                <div className="flex space-x-2">
+                                    {genres.map(genre => (
+                                        <GenreBadge
+                                            key={genre}
+                                            genre={genre}
+                                            active={activeGenre === genre}
+                                            onClick={setActiveGenre}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+
+                            {/* List */}
+                            <div className="grid gap-6">
+                                {filteredProblems.length > 0 ? (
+                                    filteredProblems.map(problem => (
+                                        <ProblemCard key={problem.id} problem={problem} />
+                                    ))
+                                ) : (
+                                    <div className="text-center py-12 text-gray-500 bg-white/50 rounded-xl">
+                                        <p className="text-lg">No problems found in this category.</p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+
+        // Trigger icon replacement
+        setTimeout(() => {
+            if (window.lucide) window.lucide.createIcons();
+        }, 500);
+
+        // Register Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('SW success:', reg.scope))
+                    .catch(err => console.log('SW failed:', err));
+            });
+        }
+    </script>
+</body>
+
+</html>
